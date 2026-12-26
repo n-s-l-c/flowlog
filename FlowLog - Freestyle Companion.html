@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FlowLog — Freestyle Rap Companion</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              bg: '#09090b',
+              card: '#121215',
+              border: '#27272a',
+              amber: '#f59e0b',
+              cyan: '#06b6d4',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Custom scrollbar for sleek dark look */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #09090b;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #27272a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3f3f46;
+    }
+    /* Pulse animation for active recording */
+    @keyframes recPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      50% { box-shadow: 0 0 0 14px rgba(239, 68, 68, 0); }
+    }
+    .recording-active {
+      animation: recPulse 1.5s infinite;
+    }
+    audio {
+      height: 36px;
+      width: 100%;
+      border-radius: 0.75rem;
+      filter: invert(0.92) hue-rotate(180deg);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-28">
+
+  <!-- Toast Notification Banner (No alert/confirm) -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-zinc-800 border border-zinc-700 text-sm font-medium text-zinc-100 shadow-2xl opacity-0 pointer-events-none transition-opacity duration-200 flex items-center gap-2 max-w-[90vw] truncate">
+    <span id="toast-dot" class="w-2 h-2 rounded-full bg-cyan-400 shrink-0"></span>
+    <span id="toast-msg" class="truncate">Saved</span>
+  </div>
+
+  <!-- Top App Bar -->
+  <header class="sticky top-0 z-30 bg-[#09090b]/90 backdrop-blur-md border-b border-zinc-800/80 px-4 py-3">
+    <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-amber-500/20">
+          <svg class="w-4 h-4 text-zinc-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4M8 23h8"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base font-extrabold tracking-tight leading-none text-white">Flow<span class="text-amber-400">Log</span></h1>
+          <p class="text-[11px] text-zinc-400 font-medium mt-0.5">Freestyle Session Companion</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <!-- Haptic Toggle -->
+        <button id="haptic-toggle" type="button" title="Toggle Haptic Feedback"
+          class="px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-zinc-900 border-zinc-700 text-amber-400">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+          </svg>
+          <span id="haptic-label">Vibe</span>
+        </button>
+
+        <!-- Export CSV Button -->
+        <button id="export-csv-btn" type="button"
+          class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 active:scale-95 border border-zinc-700 text-cyan-400 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/>
+          </svg>
+          <span>CSV</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Mobile Container -->
+  <main class="max-w-lg w-full mx-auto px-4 pt-4 space-y-4 flex-1">
+
+    <!-- 1. ACTIVE BEAT HEADER CARD -->
+    <section class="bg-[#121215] border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2 h-2 rounded-full bg-amber-400"></span>
+          <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Active Beat</h2>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="paste-clipboard-btn" type="button"
+            class="px-3 py-1.5 rounded-xl bg-zinc-800/90 hover:bg-zinc-700 active:scale-95 text-xs font-semibold text-zinc-200 border border-zinc-700 transition flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+            </svg>
+            Paste
+          </button>
+          <button id="new-beat-btn" type="button"
+            class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-95 text-xs font-bold text-zinc-950 transition flex items-center gap-1 shadow-lg shadow-amber-500/20">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+            </svg>
+            New Beat
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <input id="beat-title" type="text" placeholder="Beat title (e.g., Dark 11/8 Boom Bap)"
+          class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-900 border border-zinc-800 focus:border-amber-500 focus:outline-none text-sm font-semibold text-white placeholder-zinc-500 transition" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <input id="beat-artist" type="text" placeholder="Producer / Channel"
+            class="w-full px-3.5 py-2 rounded-xl bg-zinc-900 border border-zinc-800 focus:border-cyan-500 focus:outline-none text-sm text-zinc-200 placeholder-zinc-500 transition" />
+          <input id="beat-url" type="url" placeholder="YouTube / YT Music link (optional)"
+            class="w-full px-3.5 py-2 rounded-xl bg-zinc-900 border border-zinc-800 focus:border-cyan-500 focus:outline-none text-sm text-zinc-200 placeholder-zinc-500 transition" />
+        </div>
+      </div>
+
+      <!-- 2A. QUICK STAR RATING BAR (1–4 stars with haptic feedback) -->
+      <div class="pt-1 flex items-center justify-between gap-2 border-t border-zinc-800/80">
+        <span class="text-xs font-semibold text-zinc-400">Rating</span>
+        <div id="star-rating-bar" class="flex items-center gap-1.5">
+          <!-- Buttons generated cleanly in JS or static -->
+          <button data-star="1" type="button" class="star-btn w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-lg transition active:scale-90" aria-label="1 star">★</button>
+          <button data-star="2" type="button" class="star-btn w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-lg transition active:scale-90" aria-label="2 stars">★</button>
+          <button data-star="3" type="button" class="star-btn w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-lg transition active:scale-90" aria-label="3 stars">★</button>
+          <button data-star="4" type="button" class="star-btn w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-lg transition active:scale-90" aria-label="4 stars">★</button>
+        </div>
+      </div>
+
+      <!-- 2B. QUICK HEURISTIC TAG CHIPS -->
+      <div class="space-y-2 pt-1">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-zinc-400">Heuristic Tags</span>
+          <button id="add-tag-toggle" type="button" class="text-xs font-semibold text-cyan-400 hover:text-cyan-300 transition">+ Add Tag</button>
+        </div>
+        <div id="tag-chips-container" class="flex flex-wrap gap-2"></div>
+        <div id="custom-tag-row" class="hidden flex items-center gap-2 pt-1">
+          <input id="custom-tag-input" type="text" placeholder="Custom tag (e.g., Beat switch)"
+            class="flex-1 px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 focus:border-cyan-500 focus:outline-none text-xs text-white placeholder-zinc-500" />
+          <button id="custom-tag-save" type="button" class="px-3.5 py-2 rounded-xl bg-cyan-500 text-zinc-950 font-bold text-xs active:scale-95 transition">Add</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. LYRIC / SCAT SCRATCHPAD -->
+    <section class="bg-[#121215] border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-3">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Lyric / Scat Scratchpad</h2>
+        <span id="autosave-indicator" class="text-[11px] font-medium text-zinc-500">Auto-saved</span>
+      </div>
+
+      <!-- Quick-Insert Scat & Structure Pills -->
+      <div class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+        <button data-insert="~duh~ " type="button" class="pill-insert shrink-0 px-3 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-zinc-700 text-xs font-mono font-semibold text-amber-400 transition">~duh~</button>
+        <button data-insert="~" type="button" class="pill-insert shrink-0 px-3 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-zinc-700 text-xs font-mono font-semibold text-amber-400 transition">~</button>
+        <button data-insert="\n[Hook]\n" type="button" class="pill-insert shrink-0 px-3 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-zinc-700 text-xs font-semibold text-cyan-400 transition">[Hook]</button>
+        <button data-insert="\n[Verse]\n" type="button" class="pill-insert shrink-0 px-3 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-zinc-700 text-xs font-semibold text-cyan-400 transition">[Verse]</button>
+        <button data-insert="\n[Bridge]\n" type="button" class="pill-insert shrink-0 px-3 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-zinc-700 text-xs font-semibold text-cyan-400 transition">[Bridge]</button>
+        <button data-insert="\n[Key Change]\n" type="button" class="pill-insert shrink-0 px-3 py-2 rounded-full bg-zinc-800 hover:bg-zinc-700 active:scale-95 border border-zinc-700 text-xs font-semibold text-cyan-400 transition">[Key Change]</button>
+      </div>
+
+      <textarea id="lyrics-input" rows="5"
+        placeholder="One day you gon~ u~ wh~~ ~duh~ ~duh~ you can bet on it!"
+        class="w-full p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-amber-500 focus:outline-none font-mono text-sm leading-relaxed text-zinc-100 placeholder-zinc-600 resize-y transition"></textarea>
+    </section>
+
+    <!-- Active Beat Takes Preview -->
+    <section id="active-takes-section" class="bg-[#121215] border border-zinc-800 rounded-2xl p-4 shadow-xl space-y-3 hidden">
+      <div class="flex items-center justify-between">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Takes on This Beat</h2>
+        <span id="active-takes-count" class="text-xs font-semibold text-amber-400">0 takes</span>
+      </div>
+      <div id="active-takes-list" class="space-y-2.5"></div>
+    </section>
+
+    <!-- 4. SESSION HISTORY / BEATS LIBRARY -->
+    <section class="space-y-3 pt-2">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-400">Session History</h2>
+        <span id="history-count" class="text-xs font-medium text-zinc-500">0 beats logged</span>
+      </div>
+      <div id="history-list" class="space-y-2.5"></div>
+    </section>
+
+  </main>
+
+  <!-- ONE-HANDED STICKY BOTTOM RECORD BAR -->
+  <div class="fixed bottom-0 inset-x-0 z-40 bg-gradient-to-t from-[#09090b] via-[#09090b]/95 to-transparent pt-6 pb-4 px-4">
+    <div class="max-w-lg mx-auto flex items-center gap-3">
+      <button id="record-btn" type="button"
+        class="flex-1 h-16 rounded-2xl bg-red-600 hover:bg-red-500 active:scale-[0.98] text-white font-bold text-base shadow-2xl shadow-red-600/30 border border-red-400/30 flex items-center justify-center gap-3 transition">
+        <span id="record-icon" class="w-4 h-4 rounded-full bg-white transition-all"></span>
+        <span id="record-label">Record Take</span>
+        <span id="record-timer" class="font-mono text-sm bg-black/25 px-2 py-0.5 rounded-lg hidden">00:00</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================
+    // FlowLog State & Constants
+    // =========================================================
+    const STORAGE_KEY = 'flowlog_beats_v1';
+    const PREFS_KEY = 'flowlog_prefs_v1';
+    const DEFAULT_TAGS = ['Check out', 'Best', '11/8 flow', 'Hook idea', 'Bridge'];
+
+    let beats = [];
+    let activeBeatId = null;
+    let customTags = [...DEFAULT_TAGS];
+    let hapticEnabled = true;
+
+    // Runtime-only audio blobs mapped by beatId -> array of take objects
+    // { id, label, duration, url, createdAt }
+    const audioTakesMap = new Map();
+
+    // MediaRecorder state
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let isRecording = false;
+    let recordStartTime = 0;
+    let timerInterval = null;
+
+    // =========================================================
+    // DOM References
+    // =========================================================
+    const beatTitleEl = document.getElementById('beat-title');
+    const beatArtistEl = document.getElementById('beat-artist');
+    const beatUrlEl = document.getElementById('beat-url');
+    const lyricsInputEl = document.getElementById('lyrics-input');
+    const starBtns = document.querySelectorAll('.star-btn');
+    const tagChipsContainer = document.getElementById('tag-chips-container');
+    const addTagToggle = document.getElementById('add-tag-toggle');
+    const customTagRow = document.getElementById('custom-tag-row');
+    const customTagInput = document.getElementById('custom-tag-input');
+    const customTagSave = document.getElementById('custom-tag-save');
+    const pasteClipboardBtn = document.getElementById('paste-clipboard-btn');
+    const newBeatBtn = document.getElementById('new-beat-btn');
+    const exportCsvBtn = document.getElementById('export-csv-btn');
+    const hapticToggleBtn = document.getElementById('haptic-toggle');
+    const hapticLabel = document.getElementById('haptic-label');
+    const autosaveIndicator = document.getElementById('autosave-indicator');
+
+    const recordBtn = document.getElementById('record-btn');
+    const recordIcon = document.getElementById('record-icon');
+    const recordLabel = document.getElementById('record-label');
+    const recordTimer = document.getElementById('record-timer');
+
+    const activeTakesSection = document.getElementById('active-takes-section');
+    const activeTakesCount = document.getElementById('active-takes-count');
+    const activeTakesList = document.getElementById('active-takes-list');
+
+    const historyCount = document.getElementById('history-count');
+    const historyList = document.getElementById('history-list');
+
+    const toastEl = document.getElementById('toast');
+    const toastMsg = document.getElementById('toast-msg');
+    const toastDot = document.getElementById('toast-dot');
+    let toastTimeout = null;
+
+    // =========================================================
+    // Helpers
+    // =========================================================
+    function showToast(message, color = 'cyan') {
+      toastMsg.textContent = message;
+      toastDot.className = `w-2 h-2 rounded-full shrink-0 ${
+        color === 'amber' ? 'bg-amber-400' : color === 'red' ? 'bg-red-400' : 'bg-cyan-400'
+      }`;
+      toastEl.classList.remove('opacity-0', 'pointer-events-none');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastEl.classList.add('opacity-0', 'pointer-events-none');
+      }, 2200);
+    }
+
+    function buzz(pattern) {
+      if (!hapticEnabled || !navigator.vibrate) return;
+      try {
+        navigator.vibrate(pattern);
+      } catch (err) {
+        // Ignore on unsupported devices
+      }
+    }
+
+    function generateId() {
+      return 'b_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function formatDuration(sec) {
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function getActiveBeat() {
+      return beats.find(b => b.id === activeBeatId) || null;
+    }
+
+    // =========================================================
+    // Persistence (localStorage)
+    // =========================================================
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(beats));
+        localStorage.setItem(PREFS_KEY, JSON.stringify({
+          customTags,
+          hapticEnabled,
+          activeBeatId
+        }));
+        autosaveIndicator.textContent = 'Saved ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      } catch (e) {
+        console.error('Failed to save to localStorage:', e);
+      }
+    }
+
+    function loadState() {
+      try {
+        const savedBeats = localStorage.getItem(STORAGE_KEY);
+        if (savedBeats) {
+          beats = JSON.parse(savedBeats);
+        }
+        const savedPrefs = localStorage.getItem(PREFS_KEY);
+        if (savedPrefs) {
+          const prefs = JSON.parse(savedPrefs);
+          if (Array.isArray(prefs.customTags)) customTags = prefs.customTags;
+          if (typeof prefs.hapticEnabled === 'boolean') hapticEnabled = prefs.hapticEnabled;
+          if (prefs.activeBeatId && beats.some(b => b.id === prefs.activeBeatId)) {
+            activeBeatId = prefs.activeBeatId;
+          }
+        }
+      } catch (e) {
+        console.error('Error loading state:', e);
+      }
+
+      if (beats.length === 0) {
+        createNewBeat(false);
+      } else if (!activeBeatId) {
+        activeBeatId = beats[0].id;
+      }
+    }
+
+    // =========================================================
+    // Beat Management
+    // =========================================================
+    function createNewBeat(notify = true) {
+      const beat = {
+        id: generateId(),
+        title: '',
+        artist: '',
+        url: '',
+        stars: 0,
+        tags: [],
+        lyrics: '',
+        takesCount: 0,
+        createdAt: new Date().toISOString()
+      };
+      beats.unshift(beat);
+      activeBeatId = beat.id;
+      saveState();
+      renderAll();
+      if (notify) {
+        buzz(40);
+        showToast('Started a new beat', 'amber');
+        beatTitleEl.focus();
+      }
+    }
+
+    function updateActiveBeatField(field, value) {
+      const beat = getActiveBeat();
+      if (!beat) return;
+      beat[field] = value;
+      saveState();
+      renderHistory();
+    }
+
+    // =========================================================
+    // Rendering Functions
+    // =========================================================
+    function renderAll() {
+      renderHapticButton();
+      renderActiveBeatForm();
+      renderTagChips();
+      renderActiveTakes();
+      renderHistory();
+    }
+
+    function renderHapticButton() {
+      if (hapticEnabled) {
+        hapticToggleBtn.className = 'px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-zinc-900 border-amber-500/40 text-amber-400';
+        hapticLabel.textContent = 'Vibe On';
+      } else {
+        hapticToggleBtn.className = 'px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 bg-zinc-900 border-zinc-800 text-zinc-500';
+        hapticLabel.textContent = 'Vibe Off';
+      }
+    }
+
+    function renderActiveBeatForm() {
+      const beat = getActiveBeat();
+      if (!beat) return;
+
+      beatTitleEl.value = beat.title || '';
+      beatArtistEl.value = beat.artist || '';
+      beatUrlEl.value = beat.url || '';
+      lyricsInputEl.value = beat.lyrics || '';
+
+      starBtns.forEach(btn => {
+        const starVal = Number(btn.dataset.star);
+        if (starVal <= beat.stars) {
+          btn.classList.remove('text-zinc-600', 'bg-zinc-900', 'border-zinc-800');
+          btn.classList.add('text-amber-400', 'bg-amber-500/15', 'border-amber-500/50');
+        } else {
+          btn.classList.remove('text-amber-400', 'bg-amber-500/15', 'border-amber-500/50');
+          btn.classList.add('text-zinc-600', 'bg-zinc-900', 'border-zinc-800');
+        }
+      });
+    }
+
+    function renderTagChips() {
+      const beat = getActiveBeat();
+      if (!beat) return;
+      tagChipsContainer.innerHTML = '';
+
+      customTags.forEach(tag => {
+        const isSelected = beat.tags.includes(tag);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = tag;
+        btn.className = isSelected
+          ? 'px-3 py-1.5 rounded-full text-xs font-bold bg-cyan-500 text-zinc-950 border border-cyan-400 shadow-md shadow-cyan-500/20 active:scale-95 transition'
+          : 'px-3 py-1.5 rounded-full text-xs font-medium bg-zinc-900 text-zinc-300 border border-zinc-700 hover:border-zinc-500 active:scale-95 transition';
+        btn.addEventListener('click', () => {
+          if (beat.tags.includes(tag)) {
+            beat.tags = beat.tags.filter(t => t !== tag);
+          } else {
+            beat.tags.push(tag);
+            buzz(25);
+          }
+          saveState();
+          renderTagChips();
+          renderHistory();
+        });
+        tagChipsContainer.appendChild(btn);
+      });
+    }
+
+    function renderActiveTakes() {
+      const beat = getActiveBeat();
+      if (!beat) return;
+      const takes = audioTakesMap.get(beat.id) || [];
+
+      if (takes.length === 0) {
+        activeTakesSection.classList.add('hidden');
+        return;
+      }
+
+      activeTakesSection.classList.remove('hidden');
+      activeTakesCount.textContent = `${takes.length} take${takes.length === 1 ? '' : 's'}`;
+      activeTakesList.innerHTML = '';
+
+      takes.forEach(take => {
+        const row = document.createElement('div');
+        row.className = 'bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2';
+        row.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 text-[11px] font-bold">${take.label}</span>
+              <span class="text-xs font-mono text-zinc-400">${take.duration}</span>
+            </div>
+            <button type="button" class="delete-take-btn text-xs font-medium text-zinc-500 hover:text-red-400 transition px-2 py-1">Delete</button>
+          </div>
+          <audio controls src="${take.url}"></audio>
+        `;
+        row.querySelector('.delete-take-btn').addEventListener('click', () => {
+          deleteTake(beat.id, take.id);
+        });
+        activeTakesList.appendChild(row);
+      });
+    }
+
+    function deleteTake(beatId, takeId) {
+      const takes = audioTakesMap.get(beatId) || [];
+      const idx = takes.findIndex(t => t.id === takeId);
+      if (idx !== -1) {
+        URL.revokeObjectURL(takes[idx].url);
+        takes.splice(idx, 1);
+        audioTakesMap.set(beatId, takes);
+        const beat = beats.find(b => b.id === beatId);
+        if (beat) beat.takesCount = takes.length;
+        saveState();
+        renderActiveTakes();
+        renderHistory();
+        showToast('Take deleted', 'red');
+      }
+    }
+
+    function renderHistory() {
+      historyCount.textContent = `${beats.length} beat${beats.length === 1 ? '' : 's'} logged`;
+      historyList.innerHTML = '';
+
+      beats.forEach(beat => {
+        const isCurrent = beat.id === activeBeatId;
+        const takes = audioTakesMap.get(beat.id) || [];
+        const takesDisplay = takes.length || beat.takesCount || 0;
+        const displayTitle = beat.title.trim() || 'Untitled Beat';
+        const displayArtist = beat.artist.trim() || 'Unknown Producer';
+        const starStr = beat.stars > 0 ? '★'.repeat(beat.stars) + '☆'.repeat(4 - beat.stars) : 'Unrated';
+
+        const ytUrl = beat.url.trim()
+          ? beat.url.trim()
+          : `https://music.youtube.com/search?q=${encodeURIComponent((beat.title + ' ' + beat.artist).trim() || 'rap beat')}`;
+        const ytBtnLabel = beat.url.trim() ? 'Open Link' : 'Search YT Music';
+
+        const card = document.createElement('details');
+        card.className = `group bg-[#121215] border rounded-2xl overflow-hidden transition ${
+          isCurrent ? 'border-amber-500/50' : 'border-zinc-800'
+        }`;
+
+        card.innerHTML = `
+          <summary class="list-none cursor-pointer p-3.5 flex items-center justify-between gap-3 select-none">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2">
+                <h3 class="text-sm font-bold text-white truncate">${escapeHtml(displayTitle)}</h3>
+                ${isCurrent ? '<span class="shrink-0 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400">ACTIVE</span>' : ''}
+              </div>
+              <div class="flex items-center gap-2 mt-1 text-xs text-zinc-400">
+                <span class="truncate">${escapeHtml(displayArtist)}</span>
+                <span>•</span>
+                <span class="text-amber-400 font-semibold">${starStr}</span>
+                ${takesDisplay > 0 ? `<span>•</span><span class="text-cyan-400">${takesDisplay} take${takesDisplay === 1 ? '' : 's'}</span>` : ''}
+              </div>
+            </div>
+            <svg class="w-4 h-4 text-zinc-500 group-open:rotate-180 transition-transform shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+
+          <div class="px-3.5 pb-3.5 pt-1 border-t border-zinc-800/70 space-y-3">
+            ${beat.tags.length > 0 ? `
+              <div class="flex flex-wrap gap-1.5 pt-1">
+                ${beat.tags.map(t => `<span class="px-2 py-0.5 rounded-full text-[11px] font-medium bg-zinc-800 text-cyan-300 border border-zinc-700">${escapeHtml(t)}</span>`).join('')}
+              </div>
+            ` : ''}
+
+            ${beat.lyrics ? `
+              <pre class="p-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-xs font-mono text-zinc-300 whitespace-pre-wrap leading-relaxed">${escapeHtml(beat.lyrics)}</pre>
+            ` : `<p class="text-xs text-zinc-500 italic">No lyrics or scat notes yet.</p>`}
+
+            <div class="history-takes-slot space-y-2"></div>
+
+            <div class="flex items-center gap-2 pt-1">
+              ${!isCurrent ? `<button type="button" class="load-beat-btn flex-1 px-3 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-400 text-xs font-bold transition">Load Beat</button>` : ''}
+              <a href="${escapeHtml(ytUrl)}" target="_blank" rel="noopener noreferrer"
+                class="flex-1 text-center px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 text-xs font-semibold transition">
+                ${ytBtnLabel} ↗
+              </a>
+              <button type="button" class="delete-beat-btn px-3 py-2 rounded-xl bg-zinc-900 hover:bg-red-950/60 border border-zinc-800 hover:border-red-500/40 text-zinc-400 hover:text-red-400 text-xs font-semibold transition">
+                Delete
+              </button>
+            </div>
+          </div>
+        `;
+
+        // Attach inline audio players for stored takes
+        if (takes.length > 0) {
+          const slot = card.querySelector('.history-takes-slot');
+          takes.forEach(take => {
+            const tDiv = document.createElement('div');
+            tDiv.className = 'bg-zinc-950 border border-zinc-800 rounded-xl p-2 space-y-1';
+            tDiv.innerHTML = `
+              <div class="flex items-center justify-between text-[11px]">
+                <span class="font-bold text-amber-400">${take.label}</span>
+                <span class="font-mono text-zinc-500">${take.duration}</span>
+              </div>
+              <audio controls src="${take.url}"></audio>
+            `;
+            slot.appendChild(tDiv);
+          });
+        }
+
+        const loadBtn = card.querySelector('.load-beat-btn');
+        if (loadBtn) {
+          loadBtn.addEventListener('click', () => {
+            activeBeatId = beat.id;
+            saveState();
+            renderAll();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`Loaded "${displayTitle}"`, 'amber');
+          });
+        }
+
+        card.querySelector('.delete-beat-btn').addEventListener('click', () => {
+          const idx = beats.findIndex(b => b.id === beat.id);
+          if (idx !== -1) {
+            // Revoke audio blobs
+            const bTakes = audioTakesMap.get(beat.id) || [];
+            bTakes.forEach(t => URL.revokeObjectURL(t.url));
+            audioTakesMap.delete(beat.id);
+            beats.splice(idx, 1);
+            if (beats.length === 0) {
+              createNewBeat(false);
+            } else if (activeBeatId === beat.id) {
+              activeBeatId = beats[0].id;
+            }
+            saveState();
+            renderAll();
+            showToast('Beat removed', 'red');
+          }
+        });
+
+        historyList.appendChild(card);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =========================================================
+    // Audio Recording (MediaRecorder API)
+    // =========================================================
+    async function toggleRecording() {
+      if (isRecording) {
+        stopRecording();
+      } else {
+        await startRecording();
+      }
+    }
+
+    async function startRecording() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Microphone not supported in this browser', 'red');
+        return;
+      }
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        audioChunks = [];
+        mediaRecorder = new MediaRecorder(stream);
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) {
+            audioChunks.push(e.data);
+          }
+        };
+
+        mediaRecorder.onstop = () => {
+          const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          const url = URL.createObjectURL(blob);
+          const durationSec = (Date.now() - recordStartTime) / 1000;
+          const beat = getActiveBeat();
+
+          if (beat) {
+            const takes = audioTakesMap.get(beat.id) || [];
+            const takeNum = takes.length + 1;
+            takes.push({
+              id: 't_' + Date.now(),
+              label: `Take ${takeNum}`,
+              duration: formatDuration(durationSec),
+              url,
+              createdAt: new Date().toISOString()
+            });
+            audioTakesMap.set(beat.id, takes);
+            beat.takesCount = takes.length;
+            saveState();
+            renderActiveTakes();
+            renderHistory();
+            showToast(`Saved Take ${takeNum} (${formatDuration(durationSec)})`, 'amber');
+          }
+
+          stream.getTracks().forEach(t => t.stop());
+        };
+
+        mediaRecorder.start();
+        isRecording = true;
+        recordStartTime = Date.now();
+        buzz([40, 30, 40]);
+
+        recordBtn.classList.add('recording-active', 'bg-red-700');
+        recordIcon.className = 'w-4 h-4 rounded-sm bg-white transition-all';
+        recordLabel.textContent = 'Stop Take';
+        recordTimer.textContent = '00:00';
+        recordTimer.classList.remove('hidden');
+
+        timerInterval = setInterval(() => {
+          const elapsed = (Date.now() - recordStartTime) / 1000;
+          recordTimer.textContent = formatDuration(elapsed);
+        }, 250);
+
+      } catch (err) {
+        console.error('Mic error:', err);
+        showToast('Microphone permission denied', 'red');
+      }
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && isRecording) {
+        mediaRecorder.stop();
+        isRecording = false;
+        clearInterval(timerInterval);
+        buzz(60);
+
+        recordBtn.classList.remove('recording-active', 'bg-red-700');
+        recordIcon.className = 'w-4 h-4 rounded-full bg-white transition-all';
+        recordLabel.textContent = 'Record Take';
+        recordTimer.classList.add('hidden');
+      }
+    }
+
+    // =========================================================
+    // Event Listeners
+    // =========================================================
+    beatTitleEl.addEventListener('input', (e) => updateActiveBeatField('title', e.target.value));
+    beatArtistEl.addEventListener('input', (e) => updateActiveBeatField('artist', e.target.value));
+    beatUrlEl.addEventListener('input', (e) => updateActiveBeatField('url', e.target.value));
+    lyricsInputEl.addEventListener('input', (e) => updateActiveBeatField('lyrics', e.target.value));
+
+    // Quick-insert scat & structure pills
+    document.querySelectorAll('.pill-insert').forEach(pill => {
+      pill.addEventListener('click', () => {
+        const textToInsert = pill.dataset.insert.replace(/\\n/g, '\n');
+        const start = lyricsInputEl.selectionStart;
+        const end = lyricsInputEl.selectionEnd;
+        const current = lyricsInputEl.value;
+        lyricsInputEl.value = current.slice(0, start) + textToInsert + current.slice(end);
+        const newPos = start + textToInsert.length;
+        lyricsInputEl.setSelectionRange(newPos, newPos);
+        lyricsInputEl.focus();
+        updateActiveBeatField('lyrics', lyricsInputEl.value);
+        buzz(15);
+      });
+    });
+
+    // Star ratings with haptic feedback (1 buzz = 1 star, etc.)
+    starBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const beat = getActiveBeat();
+        if (!beat) return;
+        const val = Number(btn.dataset.star);
+        beat.stars = (beat.stars === val) ? 0 : val;
+        if (beat.stars > 0) {
+          const pattern = [];
+          for (let i = 0; i < beat.stars; i++) {
+            pattern.push(45);
+            if (i < beat.stars - 1) pattern.push(65);
+          }
+          buzz(pattern);
+          showToast(`Rated ${beat.stars} star${beat.stars > 1 ? 's' : ''}`, 'amber');
+        }
+        saveState();
+        renderActiveBeatForm();
+        renderHistory();
+      });
+    });
+
+    // Custom Tag UI
+    addTagToggle.addEventListener('click', () => {
+      customTagRow.classList.toggle('hidden');
+      if (!customTagRow.classList.contains('hidden')) customTagInput.focus();
+    });
+
+    customTagSave.addEventListener('click', () => {
+      const val = customTagInput.value.trim();
+      if (!val) return;
+      if (!customTags.includes(val)) {
+        customTags.push(val);
+      }
+      const beat = getActiveBeat();
+      if (beat && !beat.tags.includes(val)) {
+        beat.tags.push(val);
+      }
+      customTagInput.value = '';
+      customTagRow.classList.add('hidden');
+      saveState();
+      renderTagChips();
+      renderHistory();
+      showToast(`Added tag "${val}"`, 'cyan');
+    });
+
+    // Paste from Clipboard helper
+    pasteClipboardBtn.addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (!text || !text.trim()) {
+          showToast('Clipboard is empty', 'amber');
+          return;
+        }
+        const trimmed = text.trim();
+        if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+          beatUrlEl.value = trimmed;
+          updateActiveBeatField('url', trimmed);
+          showToast('Pasted link from clipboard', 'cyan');
+        } else {
+          beatTitleEl.value = trimmed;
+          updateActiveBeatField('title', trimmed);
+          showToast('Pasted title from clipboard', 'cyan');
+        }
+        buzz(25);
+      } catch (err) {
+        showToast('Tap input field and paste manually', 'amber');
+      }
+    });
+
+    newBeatBtn.addEventListener('click', () => createNewBeat(true));
+    recordBtn.addEventListener('click', toggleRecording);
+
+    hapticToggleBtn.addEventListener('click', () => {
+      hapticEnabled = !hapticEnabled;
+      if (hapticEnabled) buzz(35);
+      saveState();
+      renderHapticButton();
+    });
+
+    // Export CSV
+    exportCsvBtn.addEventListener('click', () => {
+      const headers = ['Date', 'Beat Title', 'Artist', 'URL', 'Stars', 'Tags', 'Takes Count', 'Lyrics/Notes'];
+      const rows = beats.map(b => [
+        new Date(b.createdAt).toLocaleString(),
+        b.title || 'Untitled Beat',
+        b.artist || '',
+        b.url || '',
+        b.stars || 0,
+        (b.tags || []).join('; '),
+        (audioTakesMap.get(b.id) || []).length || b.takesCount || 0,
+        b.lyrics || ''
+      ]);
+
+      const csvContent = [headers, ...rows]
+        .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `FlowLog_Session_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Exported session CSV', 'cyan');
+    });
+
+    // =========================================================
+    // Init
+    // =========================================================
+    loadState();
+    renderAll();
+  </script>
+</body>
+</html>
