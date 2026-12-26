@@ -8,14 +8,12 @@
   "theme_color": "#0d0d0d",
   "icons": [
     {
-      "src": "https://via.placeholder.com/192x192/18181b/f59e0b.png?text=FL",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "https://via.placeholder.com/512x512/18181b/f59e0b.png?text=FL",
+      "src": "./icon.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
+  ]
+
   ]
 }
