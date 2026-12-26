@@ -1,9 +1,12 @@
 const CACHE_NAME = 'flowlog-v1'; // Bump this (e.g. 'flowlog-v2') whenever you want to force a clean cache update
 
+const CACHE_NAME = 'flowlog-v2'; // bumped from 'flowlog-v1'
+
 const ASSETS = [
   './',
   './index.html',
-  './manifest.json'
+  './manifest.json',
+  './icon.png'
 ];
 
 // 1. Install: pre-cache core files and activate immediately
